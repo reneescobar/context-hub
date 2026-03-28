@@ -1,6 +1,17 @@
+import { createInterface } from 'node:readline';
 import chalk from 'chalk';
 import { getCacheStats, clearCache } from '../lib/cache.js';
 import { output } from '../lib/output.js';
+
+function confirm(question) {
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  return new Promise((resolve) => {
+    rl.question(question, (answer) => {
+      rl.close();
+      resolve(answer.trim().toLowerCase() === 'y');
+    });
+  });
+}
 
 export function registerCacheCommand(program) {
   const cache = program
@@ -40,8 +51,21 @@ export function registerCacheCommand(program) {
     .command('clear')
     .description('Clear cached data')
     .option('--force', 'Skip confirmation')
-    .action((opts) => {
+    .action(async (opts) => {
       const globalOpts = program.optsWithGlobals();
+
+      if (!opts.force && !globalOpts.json && process.stdin.isTTY) {
+        const confirmed = await confirm('Are you sure you want to clear the cache? (y/N) ');
+        if (!confirmed) {
+          output(
+            { status: 'cancelled' },
+            () => console.log('Aborted.'),
+            globalOpts
+          );
+          return;
+        }
+      }
+
       clearCache();
       output(
         { status: 'cleared' },
